@@ -309,6 +309,15 @@ MVP 콘텐츠 백엔드(발행 취소·이미지 업로드/조회·플랫폼 카
 - 발견한 한계: 웹이 Docker 게이트웨이를 믿으므로 호스트 프로세스뿐 아니라 **같은 호스트의 다른 Docker 네트워크 컨테이너**도 웹 컨테이너 주소로 직접 접속하면
   게이트웨이 주소로 SNAT되어 XFF를 위조할 수 있습니다(로컬 재현에서 확인). 운영 인스턴스에는 이 스택 외의 컨테이너를 두지 않는 것을 런북 전제로 적었습니다.
 
+### 2026-12-15: 파일로 책 만들기(Markdown·Notion 가져오기) 요구사항 확정
+
+- 요구사항: [docs/checkpoints/book-import.md](docs/checkpoints/book-import.md). Q1~Q5는 모두 추천안 A입니다.
+- `.md` 또는 md zip, Notion "Markdown & CSV" 내보내기 zip을 `POST /api/v1/me/books/import`(원본 바이트, `dryRun=1` 미리보기)로 받아 새 책과 페이지 트리를 한 트랜잭션으로 만듭니다.
+  Notion API 연동, 기존 책에 덧붙이기는 보류합니다.
+- 12,000바이트를 넘는 페이지는 `##` 기준으로 하위 페이지로 나눕니다. 기본은 초안이며 선택하면 모두 발행합니다.
+  상한은 업로드 10MB, 압축 해제 30MB, 항목 500개, 페이지 300개입니다. 운영 nginx 본문 상한도 이 경로에 맞춰야 합니다.
+- 구현은 아직 시작하지 않았습니다.
+
 ## 마일스톤
 
 | 단계 | 상태 | 진행 내용과 남은 작업 |
@@ -321,6 +330,7 @@ MVP 콘텐츠 백엔드(발행 취소·이미지 업로드/조회·플랫폼 카
 | 작성자 화면 | 구현 완료 (브라우저 검증 남음) | 인증·책·페이지 편집·발행, 목차 이동·이력 복원, 분류 관리 UI, 발행 취소·이미지 넣기(2026-11-19, Playwright 검증); 실제 API 흐름·타입 검사·빌드 확인, 실제 브라우저·키보드·모바일 확인 필요 |
 | 사용자 공간 화면 | 구현 완료 (브라우저 검증 남음) | 공간 책 목록 API, `/@{handle}` 공개 공간, 내 공간 소개 편집, `@handle` 링크; SSR 응답·실제 API·타입 검사·빌드 확인, 실제 브라우저·키보드·모바일 확인 필요 ([요구사항](docs/checkpoints/user-space-ui.md)) |
 | 운영 | 진행 중 (운영 1·2 완료, 운영 배포 구현·로컬 재현 완료) | 운영 1: 프록시 신뢰 경계와 요청 제한 구현·검증 ([요구사항](docs/checkpoints/ops-proxy-rate-limit.md)); 운영 2: CI 워크플로 구현, 로컬 재현과 GitHub Actions 첫 실행(PR) 통과 ([요구사항](docs/checkpoints/ops-ci.md)); 운영 배포: 운영 이미지·Compose, 웹 `WEB_TRUST_PROXY` 신뢰 체인, 호스트 nginx 설정, 배포·롤백 스크립트, 런북, CI 운영 이미지 job 구현과 로컬 재현(2026-11-20, [요구사항](docs/checkpoints/ops-deploy.md), [런북](deploy/README.md)); 남은 작업: 사용자의 실제 EC2 첫 배포와 결과 기록, CI 운영 이미지 job의 GitHub 실행 확인, E2E, 모니터링·정기 복구 연습(운영 4), CDN([체크리스트](docs/checkpoints/ops-deploy-checklist.md)) |
+| 파일로 책 만들기 | 요구사항 확정 (미구현) | Markdown·md zip·Notion 내보내기 zip 가져오기, 미리보기, 긴 페이지 분할, 이미지·링크 변환 ([요구사항](docs/checkpoints/book-import.md)) |
 
 ## 다음 구현에 적용할 결정 사항
 
@@ -339,6 +349,7 @@ MVP 콘텐츠 백엔드(발행 취소·이미지 업로드/조회·플랫폼 카
 - CI는 GitHub Actions 서비스 컨테이너(MySQL 8.4·Redis 7.4)에서 API를 직접 실행해 통합 테스트하고, 건너뛴 테스트가 있으면 실패합니다. PR과 `main` push(`wikiblog/**` 경로)에서 Node 24로 실행하며, 원격 push는 사용자 승인 후 합니다.
 - 운영 환경은 AWS EC2 인스턴스 안의 Docker입니다. 웹은 `127.0.0.1:3000`에 공개하고 호스트 nginx(Let's Encrypt)가 첫 hop으로 리버스 프록시합니다. CDN은 나중에 도입합니다. MySQL·Redis는 인스턴스 안 컨테이너(EBS), 마이그레이션은 서비스 교체 전 일회성 컨테이너, 공개 SSR은 캐시하지 않고 `/_nuxt/*`만 캐시, 이미지는 EC2에서 직접 빌드합니다([요구사항](docs/checkpoints/ops-deploy.md)).
 - 사용자 공간은 `/@{handle}`에 SSR로 공개하고, 대문자 handle은 소문자 URL로 301 리다이렉트합니다. 공간 소개는 일반 텍스트(최대 500자)이며 내 책 관리 상단에서 편집하고 즉시 공개합니다.
+- 파일 가져오기는 새 책만 만들고 서버에 임시 상태를 두지 않습니다(미리보기 후 같은 파일 재전송). Notion은 내보내기 zip만 지원하고, 가져온 페이지는 기본 초안입니다([요구사항](docs/checkpoints/book-import.md)).
 
 ## 검증 기록
 
