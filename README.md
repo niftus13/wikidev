@@ -587,6 +587,8 @@ DTO에 포함하지 않습니다.
 라이브러리 수정 후에는 다시 빌드해야 하며 Docker에서는 이미지를 다시 빌드해야 합니다.
 전체 빌드는 `pnpm build`, API 타입 검사는 `pnpm typecheck`,
 단위 테스트는 `pnpm --filter @wikiblog/api test`입니다.
+API 테스트 파일은 같은 DB를 쓰므로 하나씩 실행합니다. 동시에 실행하면 한 파일의 데이터 정리와 다른 파일의 API 요청이
+서로 잠금을 기다리다(교착) 가끔 500으로 실패합니다.
 웹 타입 검사는 `pnpm --filter @wikiblog/web typecheck`, Markdown·목차·카테고리 트리·검색 쿼리·페이지 메타
 단위 테스트는 `pnpm --filter @wikiblog/web test`입니다.
 
