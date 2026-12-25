@@ -4,6 +4,7 @@ import type { BookEntity } from '@wikiblog/entities';
 import { transaction } from './transaction.ts';
 
 type BookRow = RowDataPacket & Pick<BookEntity, 'id' | 'space_id' | 'slug' | 'title' | 'description'>;
+type OwnedBookRow = BookRow & { page_count: number; published_page_count: number };
 type PublicBookRow = BookRow & { handle: string };
 type BookValues = Pick<BookEntity, 'slug' | 'title' | 'description'>;
 
@@ -23,10 +24,13 @@ export class BookRepository {
   }
 
   async listOwned(spaceId: string) {
-    const [rows] = await this.pool.execute<BookRow[]>(
-      'SELECT id, space_id, slug, title, description FROM books WHERE space_id = ? AND deleted_at IS NULL ORDER BY created_at DESC, id DESC',
-      [spaceId],
-    );
+    const [rows] = await this.pool.execute<OwnedBookRow[]>(`
+      SELECT b.id, b.space_id, b.slug, b.title, b.description,
+        COUNT(p.id) AS page_count, COUNT(p.published_version_id) AS published_page_count
+      FROM books b LEFT JOIN pages p ON p.book_id = b.id AND p.deleted_at IS NULL
+      WHERE b.space_id = ? AND b.deleted_at IS NULL
+      GROUP BY b.id ORDER BY b.created_at DESC, b.id DESC
+    `, [spaceId]);
     return rows;
   }
 

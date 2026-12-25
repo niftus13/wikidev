@@ -40,6 +40,13 @@ export interface BookDto extends Identified {
   description: string;
 }
 
+export interface OwnedBookDto extends BookDto {
+  /** 삭제되지 않은 전체 페이지 수(초안 포함) */
+  pageCount: number;
+  /** 그중 현재 발행된 페이지 수 */
+  publishedPageCount: number;
+}
+
 export interface PublicBookDto extends BookDto {
   handle: string;
 }

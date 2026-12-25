@@ -1,4 +1,4 @@
-import type { BookDto, CreateBookRequest, PublicBookDto } from '@wikiblog/dto';
+import type { BookDto, CreateBookRequest, OwnedBookDto, PublicBookDto } from '@wikiblog/dto';
 import { normalizeHandle } from '@wikiblog/shared';
 import type { AuthRepository } from '../repositories/auth.ts';
 import { BookRepository } from '../repositories/books.ts';
@@ -8,6 +8,9 @@ type Input = Partial<Record<keyof CreateBookRequest, unknown>>;
 type Book = { id: string; space_id: string; slug: string; title: string; description: string };
 function toDto(book: Book): BookDto {
   return { id: book.id, spaceId: book.space_id, slug: book.slug, title: book.title, description: book.description };
+}
+function ownedDto(book: Book & { page_count: number; published_page_count: number }): OwnedBookDto {
+  return { ...toDto(book), pageCount: book.page_count, publishedPageCount: book.published_page_count };
 }
 function publicDto(book: Book & { handle: string }): PublicBookDto {
   return { ...toDto(book), handle: book.handle };
@@ -38,7 +41,7 @@ export class BookService {
     if (!handle || !await this.spaces.space(handle)) throw new HttpError(404, 'Space not found');
     return (await this.repository.list(handle)).map(publicDto);
   }
-  async listOwned(spaceId: string) { return (await this.repository.listOwned(spaceId)).map(toDto); }
+  async listOwned(spaceId: string) { return (await this.repository.listOwned(spaceId)).map(ownedDto); }
   async get(id: string) {
     const book = await this.repository.find(id);
     if (!book) throw new HttpError(404, 'Book not found');

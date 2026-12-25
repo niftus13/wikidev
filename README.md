@@ -269,7 +269,7 @@ Compose는 API 시작 전 MySQL 마이그레이션을 적용합니다. 로컬에
 | `GET /api/v1/books/{id}` | 공개 책 상세 |
 | `GET /api/v1/spaces/{handle}/books` | 사용자 공간의 삭제되지 않은 공개 책 목록 |
 | `GET /api/v1/spaces/{handle}/books/{slug}` | 작성자 handle과 slug로 공개 책 상세 조회 |
-| `GET /api/v1/me/books` | 로그인한 사용자의 책 목록 |
+| `GET /api/v1/me/books` | 로그인한 사용자의 책 목록과 책별 페이지 수 |
 | `POST /api/v1/me/books` | 책 생성 |
 | `PATCH /api/v1/books/{id}` | 소유한 책 수정 |
 | `DELETE /api/v1/books/{id}` | 소유한 책 논리 삭제 |
@@ -279,6 +279,8 @@ Compose는 API 시작 전 MySQL 마이그레이션을 적용합니다. 로컬에
 삭제된 책의 slug도 보존됩니다. 변경 요청은 인증·CSRF 규칙을 따르며 삭제 요청에도
 `Content-Type: application/json`과 JSON 본문(예: `{}`)이 필요합니다.
 공개 책 목록·상세 응답에는 작성자 `handle`도 포함됩니다.
+내 책 목록(`GET /api/v1/me/books`) 응답에는 삭제되지 않은 전체 페이지 수 `pageCount`(초안 포함)와
+현재 발행된 페이지 수 `publishedPageCount`도 포함되며, 내 책 관리 화면이 책마다 두 수를 표시합니다.
 
 공간 책 목록(`GET /api/v1/spaces/{handle}/books`)은 `GET /api/v1/books`와 같은 `PublicBookDto[]`
 형태와 정렬(`created_at DESC, id DESC`)로 해당 공간의 삭제되지 않은 책만 반환합니다.

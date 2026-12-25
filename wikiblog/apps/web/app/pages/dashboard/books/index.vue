@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { BookDto, CreateBookRequest, SessionResponse, SpaceDto, UpdateSpaceRequest } from '@wikiblog/dto';
+import type { BookDto, CreateBookRequest, OwnedBookDto, SessionResponse, SpaceDto, UpdateSpaceRequest } from '@wikiblog/dto';
 import { apiErrorStatus } from '~/utils/apiError';
 import { bookPath, spacePath } from '~/utils/paths';
 import { characterCount, SPACE_DESCRIPTION_LIMIT } from '~/utils/space';
@@ -7,7 +7,7 @@ import { characterCount, SPACE_DESCRIPTION_LIMIT } from '~/utils/space';
 usePageMeta({ title: '내 책 관리', noindex: true });
 const currentUser = useCurrentUser();
 const session = ref<SessionResponse | null>(null);
-const books = ref<BookDto[]>([]);
+const books = ref<OwnedBookDto[]>([]);
 const loading = ref(true);
 const loadError = ref('');
 const busy = ref(false);
@@ -108,7 +108,7 @@ async function load() {
   loadError.value = '';
   try {
     const current = await $fetch<SessionResponse>('/api/v1/auth/session');
-    const list = await $fetch<BookDto[]>('/api/v1/me/books');
+    const list = await $fetch<OwnedBookDto[]>('/api/v1/me/books');
     session.value = current;
     books.value = list;
     currentUser.set(current);
@@ -159,7 +159,10 @@ async function save() {
     const book = formMode.value === 'create'
       ? await $fetch<BookDto>('/api/v1/me/books', { method: 'POST', headers: { 'X-CSRF-Token': session.value.csrfToken }, body })
       : await $fetch<BookDto>(`/api/v1/books/${editingId.value}`, { method: 'PATCH', headers: { 'X-CSRF-Token': session.value.csrfToken }, body });
-    books.value = formMode.value === 'create' ? [book, ...books.value] : books.value.map((item) => item.id === book.id ? book : item);
+    // 생성·수정 응답에는 페이지 수가 없다. 새 책은 0이고, 수정은 페이지 수를 바꾸지 않는다.
+    books.value = formMode.value === 'create'
+      ? [{ ...book, pageCount: 0, publishedPageCount: 0 }, ...books.value]
+      : books.value.map((item) => item.id === book.id ? { ...item, ...book } : item);
     notice.value = formMode.value === 'create' ? '책을 만들었습니다. 책은 즉시 공개됩니다.' : '책을 수정했습니다.';
     closeForm();
   } catch (cause) {
@@ -255,6 +258,7 @@ async function remove(book: BookDto) {
           <div class="managed-book-content">
             <h2>{{ book.title }}</h2>
             <p class="field-help">/{{ book.slug }}</p>
+            <p class="field-help">전체 페이지 {{ book.pageCount }}개 · 발행된 페이지 {{ book.publishedPageCount }}개</p>
             <p>{{ book.description || '소개가 아직 작성되지 않았습니다.' }}</p>
           </div>
           <div class="managed-book-actions">
