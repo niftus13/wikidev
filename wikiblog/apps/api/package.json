@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "node --watch src/index.ts",
     "migrate": "node src/migrate.ts",
-    "test": "node --test test/*.test.ts",
+    "test": "node --test --test-concurrency=1 test/*.test.ts",
     "build": "tsc",
     "typecheck": "tsc --noEmit"
   },
